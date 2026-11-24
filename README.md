@@ -1,0 +1,36 @@
+# paseo-alias
+
+A [Paseo](https://paseo.sh) plugin for defining your own slash commands. An alias stands for another command or for a prompt.
+
+![The Aliases screen with one collapsed and one expanded alias](assets/screenshot-aliases.png)
+
+```
+/alias add gm summarize the repository in five bullets
+/alias add rev /review {args}
+```
+
+`/gm` then sends that prompt to the agent, and `/rev src/app.ts` sends `/review src/app.ts`. [OVERVIEW.md](OVERVIEW.md) describes expansion, storage and limits.
+
+## Install
+
+Requires Paseo 0.16.1 or later on the daemon and on each client.
+
+```sh
+paseo plugin install github:maci0/paseo-alias
+```
+
+## Development
+
+```sh
+bun install
+bun run typecheck
+bun test
+paseo plugin install "$PWD"
+paseo plugin reload paseo-alias
+```
+
+Tests cover parsing and expansion in `shared/alias.ts`.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

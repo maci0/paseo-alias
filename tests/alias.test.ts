@@ -1,0 +1,41 @@
+import { expect, test } from "bun:test";
+import { expandAlias, parseAliasInput } from "../shared/alias";
+
+test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
+  expect(parseAliasInput("")).toEqual({ kind: "list" });
+  expect(parseAliasInput("list")).toEqual({ kind: "list" });
+  expect(parseAliasInput("add rev /perf-review  {args}")).toEqual({
+    kind: "add",
+    name: "rev",
+    text: "/perf-review  {args}",
+  });
+  expect(parseAliasInput("set /gm good morning")).toEqual({ kind: "add", name: "gm", text: "good morning" });
+  for (const verb of ["remove", "rm", "delete"]) {
+    expect(parseAliasInput(`${verb} gm`)).toEqual({ kind: "remove", name: "gm" });
+  }
+});
+
+test("parseAliasInput rejects bad names, missing parts and unknown verbs", () => {
+  for (const input of ["add Gm hi", "add 1x hi", "add alias hi", "add gm", "add", "remove", "frob gm"]) {
+    expect(parseAliasInput(input).kind).toBe("error");
+  }
+});
+
+test("expandAlias substitutes or appends arguments", () => {
+  const aliases = { gm: "good morning", rev: "/perf-review {args} --strict", both: "{args} and {args}" };
+  expect(expandAlias(aliases, "gm", "")).toEqual({ kind: "prompt", text: "good morning" });
+  expect(expandAlias(aliases, "gm", "now what")).toEqual({ kind: "prompt", text: "good morning now what" });
+  expect(expandAlias(aliases, "rev", "src/app.ts")).toEqual({
+    kind: "prompt",
+    text: "/perf-review src/app.ts --strict",
+  });
+  expect(expandAlias(aliases, "both", "$&")).toEqual({ kind: "prompt", text: "$& and $&" });
+  expect(expandAlias(aliases, "nope", "").kind).toBe("error");
+});
+
+test("expandAlias follows nested aliases and reports a cycle", () => {
+  const aliases = { a: "/b one", b: "/c {args} two", c: "do", loop: "/loop" };
+  expect(expandAlias(aliases, "a", "zero")).toEqual({ kind: "prompt", text: "do one zero two" });
+  expect(expandAlias(aliases, "loop", "").kind).toBe("error");
+  expect(expandAlias({ toString: "x", p: "/toString" }, "p", "")).toEqual({ kind: "prompt", text: "x" });
+});
