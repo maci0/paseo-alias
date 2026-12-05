@@ -19,6 +19,23 @@ export function contributeCommands(client: PluginClientContext): () => void {
   let stored: { revision: string; aliases: Aliases } | null = null;
   const registered = new Map<string, { text: string; remove: () => void | Promise<void> }>();
 
+  // A function, not a loop body: Hermes runs plugin code without per-iteration `const` bindings,
+  // so a closure made in the loop would see the last alias's name.
+  const register = (name: string, text: string) => {
+    const remove = client.addSlashCommand({
+      name,
+      description: `Alias: ${preview(text)}`,
+      argumentHint: "[args]",
+      context: "agent",
+      async onSubmit({ args, agent, paseo }) {
+        const expansion = expandAlias(stored?.aliases ?? {}, name, args);
+        if (expansion.kind === "error") throw new Error(expansion.text);
+        await paseo.agents.ref(agent.id).send(expansion.text);
+      },
+    });
+    registered.set(name, { text, remove });
+  };
+
   const sync = (aliases: Aliases) => {
     for (const [name, entry] of registered) {
       if (aliases[name] === entry.text) continue;
@@ -26,19 +43,7 @@ export function contributeCommands(client: PluginClientContext): () => void {
       registered.delete(name);
     }
     for (const [name, text] of Object.entries(aliases)) {
-      if (registered.has(name)) continue;
-      const remove = client.addSlashCommand({
-        name,
-        description: `Alias: ${preview(text)}`,
-        argumentHint: "[args]",
-        context: "agent",
-        async onSubmit({ args, agent, paseo }) {
-          const expansion = expandAlias(stored?.aliases ?? {}, name, args);
-          if (expansion.kind === "error") throw new Error(expansion.text);
-          await paseo.agents.ref(agent.id).send(expansion.text);
-        },
-      });
-      registered.set(name, { text, remove });
+      if (!registered.has(name)) register(name, text);
     }
   };
 
