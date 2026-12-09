@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { expandAlias, parseAliasInput } from "../shared/alias";
+import { expandAlias, parseAliasInput, previewAlias } from "../shared/alias";
 
 test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
   expect(parseAliasInput("")).toEqual({ kind: "list" });
@@ -55,4 +55,18 @@ test("changing a large template invalidates its cached placeholder check", () =>
   expect(expandAlias(aliases, "prompt", "one")).toEqual({ kind: "prompt", text: `${long} one` });
   aliases.prompt = `${long}{args}`;
   expect(expandAlias(aliases, "prompt", "two")).toEqual({ kind: "prompt", text: `${long}two` });
+});
+
+test("previewAlias matches whitespace normalization and truncation", () => {
+  const normalize = (text: string) => {
+    const line = text.replace(/\s+/g, " ");
+    return line.length > 60 ? line.slice(0, 59) + "…" : line;
+  };
+  for (const text of [
+    "", "a".repeat(60), "a".repeat(61), "a".repeat(59) + " ".repeat(200),
+    "a".repeat(59) + "\r\n" + "b", "\t".repeat(500) + "abc",
+    " \t word   ".repeat(100), "a".repeat(58) + "🟣" + "z",
+  ]) {
+    expect(previewAlias(text)).toBe(normalize(text));
+  }
 });

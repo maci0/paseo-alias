@@ -7,10 +7,10 @@ import {
   aliasWatch,
   expandAlias,
   parseAliasInput,
+  previewAlias,
 } from "../shared/alias";
 
 export const ALIASES_SCREEN_ID = "aliases";
-const DESCRIPTION_PREVIEW_LENGTH = 60;
 
 const { write } = settingsRpc(aliasSettings.id);
 
@@ -24,7 +24,7 @@ export function contributeCommands(client: PluginClientContext): () => void {
   const register = (name: string, text: string) => {
     const remove = client.addSlashCommand({
       name,
-      description: `Alias: ${preview(text)}`,
+      description: `Alias: ${previewAlias(text)}`,
       argumentHint: "[args]",
       context: "agent",
       async onSubmit({ args, agent, paseo }) {
@@ -89,11 +89,4 @@ export function contributeCommands(client: PluginClientContext): () => void {
     for (const entry of registered.values()) void entry.remove();
     registered.clear();
   };
-}
-
-function preview(text: string): string {
-  const line = text.replace(/\s+/g, " ");
-  return line.length > DESCRIPTION_PREVIEW_LENGTH
-    ? `${line.slice(0, DESCRIPTION_PREVIEW_LENGTH - 1)}…`
-    : line;
 }

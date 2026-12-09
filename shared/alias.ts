@@ -9,6 +9,31 @@ const NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
 const ADD_VERBS = ["add", "set"];
 const REMOVE_VERBS = ["remove", "rm", "delete"];
 
+const DESCRIPTION_PREVIEW_LENGTH = 60;
+
+export function previewAlias(text: string): string {
+  const head = text.slice(0, DESCRIPTION_PREVIEW_LENGTH + 1).replace(/\s+/g, " ");
+  if (head.length > DESCRIPTION_PREVIEW_LENGTH) return `${head.slice(0, DESCRIPTION_PREVIEW_LENGTH - 1)}…`;
+  if (text.length <= DESCRIPTION_PREVIEW_LENGTH + 1) return head;
+
+  const whitespace = /\s+/y;
+  let preview = "";
+  let index = 0;
+  while (index < text.length && preview.length <= DESCRIPTION_PREVIEW_LENGTH) {
+    whitespace.lastIndex = index;
+    if (whitespace.test(text)) {
+      preview += " ";
+      index = whitespace.lastIndex;
+    } else {
+      preview += text[index];
+      index++;
+    }
+  }
+  return preview.length > DESCRIPTION_PREVIEW_LENGTH
+    ? `${preview.slice(0, DESCRIPTION_PREVIEW_LENGTH - 1)}…`
+    : preview;
+}
+
 export type Aliases = Record<string, string>;
 
 const aliasesSchema = z.record(z.string(), z.string());
