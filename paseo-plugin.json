@@ -2,6 +2,7 @@
   "id": "paseo-alias",
   "name": "Alias",
   "description": "Define your own slash commands that expand to another command or a prompt",
+  "icon": "assets/icon.png",
   "media": ["assets/screenshot-aliases.png"],
   "requirements": {
     "paseo": ">=0.16.1"
