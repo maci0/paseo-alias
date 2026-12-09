@@ -1,6 +1,6 @@
 import { type PluginScreenProps, type SettingsState, useSettings } from "@getpaseo/plugin/client";
-import { Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { useMemo, useState } from "react";
+import { FlatList, Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ALIAS_COMMAND, type Aliases, aliasSettings, nameError } from "../shared/alias";
 
@@ -19,8 +19,8 @@ function createStyles(theme: Theme, compact: boolean) {
       maxWidth: CONTENT_MAX_WIDTH,
       alignSelf: "center" as const,
       padding: compact ? 16 : 24,
-      gap: 12,
     },
+    header: { gap: 12, marginBottom: 12 },
     muted: { color: theme.colors.foregroundMuted },
     body: { color: theme.colors.foreground },
     error: { color: theme.colors.statusDanger },
@@ -194,6 +194,8 @@ function EditAlias(props: {
   theme: Theme;
   name: string;
   initialText: string;
+  savedText: string;
+  retainDraft(text: string): void;
   saving: boolean;
   saveError: string | null;
   save(text: string): Promise<void>;
@@ -210,7 +212,10 @@ function EditAlias(props: {
         accessibilityLabel={`Text of alias ${name}`}
         value={text}
         autoFocus
-        onChangeText={setText}
+        onChangeText={(next) => {
+          setText(next);
+          props.retainDraft(next);
+        }}
       />
       {props.saveError ? <Text style={styles.error}>{props.saveError}</Text> : null}
       <View style={styles.actions}>
@@ -219,7 +224,7 @@ function EditAlias(props: {
           label="Save"
           accessibilityLabel={`Save alias ${name}`}
           variant="primary"
-          disabled={props.saving || trimmed === "" || trimmed === initialText}
+          disabled={props.saving || trimmed === "" || trimmed === props.savedText}
           onPress={() => void props.save(trimmed)}
         />
         <Button
@@ -242,6 +247,7 @@ function AliasList(props: {
   const { aliases } = settings.values;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [action, setAction] = useState<RowAction | null>(null);
+  const draft = useRef("");
   const names = useMemo(() => Object.keys(aliases).sort(), [aliases]);
   const save = (next: Aliases) => settings.save({ aliases: next }, settings.revision);
 
@@ -253,8 +259,12 @@ function AliasList(props: {
     setExpanded(next);
     if (action?.name === aliasName) setAction(null);
   };
+  const closeEditor = () => {
+    draft.current = "";
+    setAction(null);
+  };
   const saveEdit = async (name: string, text: string) => {
-    if (await save({ ...aliases, [name]: text })) setAction(null);
+    if (await save({ ...aliases, [name]: text })) closeEditor();
   };
   const remove = async (aliasName: string) => {
     const { [aliasName]: _removed, ...rest } = aliases;
@@ -262,26 +272,38 @@ function AliasList(props: {
   };
 
   return (
-    <>
-      <NewAlias
-        styles={styles}
-        theme={theme}
-        aliases={aliases}
-        saving={settings.saving}
-        saveError={action === null ? settings.saveError : null}
-        save={save}
-      />
-      {names.length === 0 ? (
-        <Text style={styles.muted}>
-          No aliases yet. Add one here, or type /{ALIAS_COMMAND} add name text in a composer.
-        </Text>
-      ) : null}
-      {names.map((aliasName) => {
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      data={names}
+      keyExtractor={(name) => name}
+      initialNumToRender={12}
+      ItemSeparatorComponent={AliasSeparator}
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <AliasHelp styles={styles} />
+          <NewAlias
+            styles={styles}
+            theme={theme}
+            aliases={aliases}
+            saving={settings.saving}
+            saveError={action === null ? settings.saveError : null}
+            save={save}
+          />
+          {names.length === 0 ? (
+            <Text style={styles.muted}>
+              No aliases yet. Add one here, or type /{ALIAS_COMMAND} add name text in a composer.
+            </Text>
+          ) : null}
+        </View>
+      }
+      renderItem={({ item: aliasName }) => {
         const aliasText = aliases[aliasName] ?? "";
         const open = expanded.has(aliasName);
         const current = action?.name === aliasName ? action : null;
         return (
-          <View key={aliasName} style={styles.card}>
+          <View style={styles.card}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${open ? "Collapse" : "Expand"} alias ${aliasName}`}
@@ -308,11 +330,15 @@ function AliasList(props: {
                     styles={styles}
                     theme={theme}
                     name={aliasName}
-                    initialText={aliasText}
+                    initialText={draft.current}
+                    savedText={aliasText}
+                    retainDraft={(text) => {
+                      draft.current = text;
+                    }}
                     saving={settings.saving}
                     saveError={settings.saveError}
                     save={(text) => saveEdit(aliasName, text)}
-                    cancel={() => setAction(null)}
+                    cancel={closeEditor}
                   />
                 ) : (
                   <>
@@ -346,13 +372,19 @@ function AliasList(props: {
                           styles={styles}
                           label="Edit"
                           accessibilityLabel={`Edit alias ${aliasName}`}
-                          onPress={() => setAction({ name: aliasName, kind: "edit" })}
+                          onPress={() => {
+                            draft.current = aliasText;
+                            setAction({ name: aliasName, kind: "edit" });
+                          }}
                         />
                         <Button
                           styles={styles}
                           label="Remove"
                           accessibilityLabel={`Remove alias ${aliasName}`}
-                          onPress={() => setAction({ name: aliasName, kind: "remove" })}
+                          onPress={() => {
+                            draft.current = "";
+                            setAction({ name: aliasName, kind: "remove" });
+                          }}
                         />
                       </View>
                     )}
@@ -362,30 +394,40 @@ function AliasList(props: {
             ) : null}
           </View>
         );
-      })}
-    </>
+      }}
+    />
+  );
+}
+
+function AliasSeparator() {
+  return <View style={{ height: 12 }} />;
+}
+
+function AliasHelp({ styles }: { styles: Styles }) {
+  return (
+    <Text style={styles.muted}>
+      Text starting with / runs that command; anything else is sent to the agent as a prompt.{" "}
+      {"{args}"} stands for what you type after the alias; without it, the arguments are appended.
+    </Text>
   );
 }
 
 export function AliasesScreen({ theme, layout }: PluginScreenProps) {
   const settings = useSettings(aliasSettings);
   const styles = useMemo(() => createStyles(theme, layout.compact), [theme, layout.compact]);
+  if (settings.status === "ready") {
+    return <AliasList styles={styles} theme={theme} settings={settings} />;
+  }
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.muted}>
-        Text starting with / runs that command; anything else is sent to the agent as a prompt.{" "}
-        {"{args}"} stands for what you type after the alias; without it, the arguments are appended.
-      </Text>
+      <AliasHelp styles={styles} />
       {settings.status === "loading" ? <Text style={styles.muted}>Loading aliases…</Text> : null}
       {settings.status === "error" || settings.status === "invalid" ? (
         <Text style={styles.error}>Aliases could not be read: {settings.error}</Text>
-      ) : null}
-      {settings.status === "ready" ? (
-        <AliasList styles={styles} theme={theme} settings={settings} />
       ) : null}
     </ScrollView>
   );
