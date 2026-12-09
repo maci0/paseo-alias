@@ -39,3 +39,20 @@ test("expandAlias follows nested aliases and reports a cycle", () => {
   expect(expandAlias(aliases, "loop", "").kind).toBe("error");
   expect(expandAlias({ toString: "x", p: "/toString" }, "p", "")).toEqual({ kind: "prompt", text: "x" });
 });
+
+test("expandAlias preserves prompt whitespace and recognizes an indented nested command", () => {
+  expect(expandAlias({ plain: "  text  " }, "plain", "")).toEqual({ kind: "prompt", text: "  text  " });
+  expect(expandAlias({ nested: " \t /plain", plain: "text" }, "nested", "arg  ")).toEqual({
+    kind: "prompt",
+    text: "text arg",
+  });
+  expect(expandAlias({}, "constructor", "").kind).toBe("error");
+});
+
+test("changing a large template invalidates its cached placeholder check", () => {
+  const long = "x".repeat(5000);
+  const aliases = { prompt: long };
+  expect(expandAlias(aliases, "prompt", "one")).toEqual({ kind: "prompt", text: `${long} one` });
+  aliases.prompt = `${long}{args}`;
+  expect(expandAlias(aliases, "prompt", "two")).toEqual({ kind: "prompt", text: `${long}two` });
+});

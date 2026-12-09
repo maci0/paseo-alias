@@ -79,6 +79,18 @@ function splitWords(input: string, count: number): string[] {
 
 export type Expansion = { kind: "prompt"; text: string } | { kind: "error"; text: string };
 
+// Cache one large template per settings snapshot; short templates are cheaper to search directly.
+const largeTemplates = new WeakMap<Aliases, { template: string; hasArgs: boolean }>();
+
+function hasArgsPlaceholder(aliases: Aliases, template: string): boolean {
+  if (template.length <= 4096) return template.includes(ARGS_PLACEHOLDER);
+  const cached = largeTemplates.get(aliases);
+  if (cached?.template === template) return cached.hasArgs;
+  const hasArgs = template.includes(ARGS_PLACEHOLDER);
+  largeTemplates.set(aliases, { template, hasArgs });
+  return hasArgs;
+}
+
 /**
  * Resolves `/name args` to the text sent to the agent. `{args}` in the alias text is replaced
  * with `args`; without a placeholder, `args` is appended. A result starting with `/` that names
@@ -89,10 +101,13 @@ export function expandAlias(aliases: Aliases, name: string, args: string): Expan
   let currentArgs = args;
   for (let depth = 0; depth < MAX_ALIAS_DEPTH; depth += 1) {
     const template = aliases[currentName];
-    if (template === undefined) return { kind: "error", text: `Unknown alias "/${currentName}".` };
-    const text = template.includes(ARGS_PLACEHOLDER)
+    if (template === undefined || !Object.hasOwn(aliases, currentName)) {
+      return { kind: "error", text: `Unknown alias "/${currentName}".` };
+    }
+    const text = hasArgsPlaceholder(aliases, template)
       ? template.replaceAll(ARGS_PLACEHOLDER, () => currentArgs).trim()
-      : [template, currentArgs].filter(Boolean).join(" ");
+      : template && currentArgs ? `${template} ${currentArgs}` : template || currentArgs;
+    if (!text.trimStart().startsWith("/")) return { kind: "prompt", text };
     const [head = "", rest = ""] = splitWords(text, 1);
     const target = head.startsWith("/") ? head.slice(1) : "";
     if (target === "" || !Object.hasOwn(aliases, target)) return { kind: "prompt", text };
