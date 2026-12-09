@@ -1,5 +1,5 @@
 import { type PluginScreenProps, type SettingsState, useSettings } from "@getpaseo/plugin/client";
-import { FlatList, Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { copyText, FlatList, Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ALIAS_COMMAND, type Aliases, aliasSettings, nameError } from "../shared/alias";
@@ -247,6 +247,7 @@ function AliasList(props: {
   const { aliases } = settings.values;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [action, setAction] = useState<RowAction | null>(null);
+  const [copied, setCopied] = useState<{ name: string; error: string | null } | null>(null);
   const draft = useRef("");
   const names = useMemo(() => Object.keys(aliases).sort(), [aliases]);
   const save = (next: Aliases) => settings.save({ aliases: next }, settings.revision);
@@ -259,6 +260,11 @@ function AliasList(props: {
     setExpanded(next);
     if (action?.name === aliasName) setAction(null);
   };
+  const copy = (aliasName: string, text: string) =>
+    copyText(text).then(
+      () => setCopied({ name: aliasName, error: null }),
+      (error: unknown) => setCopied({ name: aliasName, error: `Copy failed: ${String(error)}` }),
+    );
   const closeEditor = () => {
     draft.current = "";
     setAction(null);
@@ -348,6 +354,9 @@ function AliasList(props: {
                     {current && settings.saveError ? (
                       <Text style={styles.error}>{settings.saveError}</Text>
                     ) : null}
+                    {copied?.name === aliasName && copied.error ? (
+                      <Text style={styles.error}>{copied.error}</Text>
+                    ) : null}
                     {current?.kind === "remove" ? (
                       <View style={styles.actions}>
                         <Text style={styles.body}>Remove /{aliasName}?</Text>
@@ -368,6 +377,12 @@ function AliasList(props: {
                       </View>
                     ) : (
                       <View style={styles.actions}>
+                        <Button
+                          styles={styles}
+                          label={copied?.name === aliasName && copied.error === null ? "Copied" : "Copy"}
+                          accessibilityLabel={`Copy text of alias ${aliasName}`}
+                          onPress={() => void copy(aliasName, aliasText)}
+                        />
                         <Button
                           styles={styles}
                           label="Edit"
