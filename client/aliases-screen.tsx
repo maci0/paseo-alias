@@ -9,7 +9,7 @@ const EDITOR_MIN_HEIGHT = 240;
 const ICON_SIZE = 16;
 
 type Theme = PluginScreenProps["theme"];
-type RowAction = { name: string; kind: "edit"; text: string } | { name: string; kind: "remove" };
+type RowAction = { name: string; kind: "edit" } | { name: string; kind: "remove" };
 
 function createStyles(theme: Theme, compact: boolean) {
   return {
@@ -189,6 +189,50 @@ function NewAlias(props: {
   );
 }
 
+function EditAlias(props: {
+  styles: Styles;
+  theme: Theme;
+  name: string;
+  initialText: string;
+  saving: boolean;
+  saveError: string | null;
+  save(text: string): Promise<void>;
+  cancel(): void;
+}) {
+  const { styles, theme, name, initialText } = props;
+  const [text, setText] = useState(initialText);
+  const trimmed = text.trim();
+  return (
+    <>
+      <AliasTextEditor
+        styles={styles}
+        theme={theme}
+        accessibilityLabel={`Text of alias ${name}`}
+        value={text}
+        autoFocus
+        onChangeText={setText}
+      />
+      {props.saveError ? <Text style={styles.error}>{props.saveError}</Text> : null}
+      <View style={styles.actions}>
+        <Button
+          styles={styles}
+          label="Save"
+          accessibilityLabel={`Save alias ${name}`}
+          variant="primary"
+          disabled={props.saving || trimmed === "" || trimmed === initialText}
+          onPress={() => void props.save(trimmed)}
+        />
+        <Button
+          styles={styles}
+          label="Cancel"
+          accessibilityLabel={`Cancel editing alias ${name}`}
+          onPress={props.cancel}
+        />
+      </View>
+    </>
+  );
+}
+
 function AliasList(props: {
   styles: Styles;
   theme: Theme;
@@ -198,7 +242,7 @@ function AliasList(props: {
   const { aliases } = settings.values;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [action, setAction] = useState<RowAction | null>(null);
-  const names = Object.keys(aliases).sort();
+  const names = useMemo(() => Object.keys(aliases).sort(), [aliases]);
   const save = (next: Aliases) => settings.save({ aliases: next }, settings.revision);
 
   const toggle = (aliasName: string) => {
@@ -209,8 +253,8 @@ function AliasList(props: {
     setExpanded(next);
     if (action?.name === aliasName) setAction(null);
   };
-  const saveEdit = async (edit: Extract<RowAction, { kind: "edit" }>) => {
-    if (await save({ ...aliases, [edit.name]: edit.text.trim() })) setAction(null);
+  const saveEdit = async (name: string, text: string) => {
+    if (await save({ ...aliases, [name]: text })) setAction(null);
   };
   const remove = async (aliasName: string) => {
     const { [aliasName]: _removed, ...rest } = aliases;
@@ -260,76 +304,59 @@ function AliasList(props: {
             {open ? (
               <View style={styles.cardBody}>
                 {current?.kind === "edit" ? (
-                  <AliasTextEditor
+                  <EditAlias
                     styles={styles}
                     theme={theme}
-                    accessibilityLabel={`Text of alias ${aliasName}`}
-                    value={current.text}
-                    autoFocus
-                    onChangeText={(text) => setAction({ name: aliasName, kind: "edit", text })}
+                    name={aliasName}
+                    initialText={aliasText}
+                    saving={settings.saving}
+                    saveError={settings.saveError}
+                    save={(text) => saveEdit(aliasName, text)}
+                    cancel={() => setAction(null)}
                   />
                 ) : (
-                  <Text style={styles.body} selectable>
-                    {aliasText}
-                  </Text>
-                )}
-                {current && settings.saveError ? (
-                  <Text style={styles.error}>{settings.saveError}</Text>
-                ) : null}
-                {current?.kind === "edit" ? (
-                  <View style={styles.actions}>
-                    <Button
-                      styles={styles}
-                      label="Save"
-                      accessibilityLabel={`Save alias ${aliasName}`}
-                      variant="primary"
-                      disabled={
-                        settings.saving ||
-                        current.text.trim() === "" ||
-                        current.text.trim() === aliasText
-                      }
-                      onPress={() => void saveEdit(current)}
-                    />
-                    <Button
-                      styles={styles}
-                      label="Cancel"
-                      accessibilityLabel={`Cancel editing alias ${aliasName}`}
-                      onPress={() => setAction(null)}
-                    />
-                  </View>
-                ) : current?.kind === "remove" ? (
-                  <View style={styles.actions}>
-                    <Text style={styles.body}>Remove /{aliasName}?</Text>
-                    <Button
-                      styles={styles}
-                      label="Remove"
-                      accessibilityLabel={`Confirm removing alias ${aliasName}`}
-                      variant="danger"
-                      disabled={settings.saving}
-                      onPress={() => void remove(aliasName)}
-                    />
-                    <Button
-                      styles={styles}
-                      label="Keep"
-                      accessibilityLabel={`Keep alias ${aliasName}`}
-                      onPress={() => setAction(null)}
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.actions}>
-                    <Button
-                      styles={styles}
-                      label="Edit"
-                      accessibilityLabel={`Edit alias ${aliasName}`}
-                      onPress={() => setAction({ name: aliasName, kind: "edit", text: aliasText })}
-                    />
-                    <Button
-                      styles={styles}
-                      label="Remove"
-                      accessibilityLabel={`Remove alias ${aliasName}`}
-                      onPress={() => setAction({ name: aliasName, kind: "remove" })}
-                    />
-                  </View>
+                  <>
+                    <Text style={styles.body} selectable>
+                      {aliasText}
+                    </Text>
+                    {current && settings.saveError ? (
+                      <Text style={styles.error}>{settings.saveError}</Text>
+                    ) : null}
+                    {current?.kind === "remove" ? (
+                      <View style={styles.actions}>
+                        <Text style={styles.body}>Remove /{aliasName}?</Text>
+                        <Button
+                          styles={styles}
+                          label="Remove"
+                          accessibilityLabel={`Confirm removing alias ${aliasName}`}
+                          variant="danger"
+                          disabled={settings.saving}
+                          onPress={() => void remove(aliasName)}
+                        />
+                        <Button
+                          styles={styles}
+                          label="Keep"
+                          accessibilityLabel={`Keep alias ${aliasName}`}
+                          onPress={() => setAction(null)}
+                        />
+                      </View>
+                    ) : (
+                      <View style={styles.actions}>
+                        <Button
+                          styles={styles}
+                          label="Edit"
+                          accessibilityLabel={`Edit alias ${aliasName}`}
+                          onPress={() => setAction({ name: aliasName, kind: "edit" })}
+                        />
+                        <Button
+                          styles={styles}
+                          label="Remove"
+                          accessibilityLabel={`Remove alias ${aliasName}`}
+                          onPress={() => setAction({ name: aliasName, kind: "remove" })}
+                        />
+                      </View>
+                    )}
+                  </>
                 )}
               </View>
             ) : null}
