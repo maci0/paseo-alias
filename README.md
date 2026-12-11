@@ -1,4 +1,9 @@
-# paseo-alias
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" alt="paseo-alias" width="380">
+  </picture>
+</h1>
 
 A [Paseo](https://paseo.sh) plugin for defining your own slash commands. An alias stands for another command or for a prompt.
 
