@@ -144,3 +144,11 @@ export function expandAlias(aliases: Aliases, name: string, args: string): Expan
     text: `/${name} nests more than ${MAX_ALIAS_DEPTH} aliases deep; check for a cycle.`,
   };
 }
+
+/** Expands a known slash alias in a draft, leaving other input alone. */
+export function expandDraftAlias(aliases: Aliases, prompt: string): Expansion | null {
+  if (!prompt.startsWith("/")) return null;
+  const [command = "", args = ""] = splitWords(prompt, 1);
+  const name = command.slice(1);
+  return Object.hasOwn(aliases, name) ? expandAlias(aliases, name, args) : null;
+}

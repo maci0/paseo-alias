@@ -16,6 +16,8 @@ A [Paseo](https://paseo.sh) plugin for defining your own slash commands. An alia
 
 `/gm` then sends that prompt to the agent, and `/rev src/app.ts` sends `/review src/app.ts`. [OVERVIEW.md](OVERVIEW.md) describes expansion, storage and limits.
 
+In a new agent draft, type the alias and its arguments, then choose **Expand alias** before sending.
+
 ## Install
 
 Requires Paseo 0.16.1 or later on the daemon and on each client.

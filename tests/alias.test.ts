@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import contribute from "../index.server";
-import { expandAlias, parseAliasInput, previewAlias } from "../shared/alias";
+import { expandAlias, expandDraftAlias, parseAliasInput, previewAlias } from "../shared/alias";
 
 test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
   expect(parseAliasInput("")).toEqual({ kind: "list" });
@@ -91,4 +91,12 @@ test("releasing the alias subscription during its initial read settles setup", a
 
   await handle({}, { push, signal: controller.signal });
   expect(unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+test("expands known draft aliases with arguments and leaves other input alone", () => {
+  const aliases = { review: "Review {args}", check: "/review", loop: "/loop" };
+  expect(expandDraftAlias(aliases, "/check src")).toEqual({ kind: "prompt", text: "Review src" });
+  expect(expandDraftAlias(aliases, "/loop")?.kind).toBe("error");
+  expect(expandDraftAlias(aliases, "/clear")).toBeNull();
+  expect(expandDraftAlias(aliases, "please /check src")).toBeNull();
 });
