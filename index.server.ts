@@ -14,7 +14,9 @@ export default function contribute(server: PluginServerContext) {
     signal.addEventListener("abort", settings.subscribe(pushState), { once: true });
     await pushState(await settings.read());
     // The subscription stays open until the subscriber releases it.
-    await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+    if (!signal.aborted) {
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+    }
   });
   return () => {};
 }

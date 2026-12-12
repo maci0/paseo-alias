@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import contribute from "../index.server";
 import { expandAlias, parseAliasInput, previewAlias } from "../shared/alias";
 
 test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
@@ -69,4 +71,24 @@ test("previewAlias matches whitespace normalization and truncation", () => {
   ]) {
     expect(previewAlias(text)).toBe(normalize(text));
   }
+});
+
+test("releasing the alias subscription during its initial read settles setup", async () => {
+  const controller = new AbortController();
+  const unsubscribe = mock(() => {});
+  const push = mock(async () => {});
+  let handle!: (_input: object, context: { push: typeof push; signal: AbortSignal }) => Promise<void>;
+  contribute({
+    registerSettings: () => ({
+      subscribe: () => unsubscribe,
+      read: async () => {
+        controller.abort();
+        return { status: "ready", revision: 1, values: { aliases: {} } };
+      },
+    }),
+    handle: (_contract: unknown, handler: typeof handle) => { handle = handler; },
+  } as unknown as PluginServerContext);
+
+  await handle({}, { push, signal: controller.signal });
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
 });
