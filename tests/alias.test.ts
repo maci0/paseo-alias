@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import contribute from "../index.server";
-import { expandAlias, expandDraftAlias, parseAliasInput, previewAlias } from "../shared/alias";
+import { expandAlias, expandDraftAlias, filterAliases, parseAliasInput, previewAlias } from "../shared/alias";
 
 test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
   expect(parseAliasInput("")).toEqual({ kind: "list" });
@@ -18,7 +18,16 @@ test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
 });
 
 test("parseAliasInput rejects bad names, missing parts and unknown verbs", () => {
-  for (const input of ["add Gm hi", "add 1x hi", "add alias hi", "add gm", "add", "remove", "frob gm"]) {
+  for (const input of [
+    "add Gm hi",
+    "add 1x hi",
+    "add my_alias hi",
+    "add alias hi",
+    "add gm",
+    "add",
+    "remove",
+    "frob gm",
+  ]) {
     expect(parseAliasInput(input).kind).toBe("error");
   }
 });
@@ -51,25 +60,29 @@ test("expandAlias preserves prompt whitespace and recognizes an indented nested 
   expect(expandAlias({}, "constructor", "").kind).toBe("error");
 });
 
-test("changing a large template invalidates its cached placeholder check", () => {
-  const long = "x".repeat(5000);
-  const aliases = { prompt: long };
-  expect(expandAlias(aliases, "prompt", "one")).toEqual({ kind: "prompt", text: `${long} one` });
-  aliases.prompt = `${long}{args}`;
-  expect(expandAlias(aliases, "prompt", "two")).toEqual({ kind: "prompt", text: `${long}two` });
+test("expandAlias refuses to send empty text", () => {
+  expect(expandAlias({ ask: "{args}" }, "ask", "").kind).toBe("error");
+  expect(expandAlias({ ask: "{args}" }, "ask", "why")).toEqual({ kind: "prompt", text: "why" });
 });
 
 test("previewAlias matches whitespace normalization and truncation", () => {
   const normalize = (text: string) => {
-    const line = text.replace(/\s+/g, " ");
-    return line.length > 60 ? line.slice(0, 59) + "…" : line;
+    const line = [...text.replace(/\s+/g, " ")];
+    return line.length > 60 ? `${line.slice(0, 59).join("")}…` : line.join("");
   };
   for (const text of [
-    "", "a".repeat(60), "a".repeat(61), "a".repeat(59) + " ".repeat(200),
-    "a".repeat(59) + "\r\n" + "b", "\t".repeat(500) + "abc",
-    " \t word   ".repeat(100), "a".repeat(58) + "🟣" + "z",
+    "",
+    "a".repeat(60),
+    "a".repeat(61),
+    "a".repeat(59) + " ".repeat(200),
+    "a".repeat(59) + "\r\n" + "b",
+    "\t".repeat(500) + "abc",
+    " \t word   ".repeat(100),
+    "a".repeat(58) + "🟣" + "z",
+    "a".repeat(58) + "🟣zz",
   ]) {
     expect(previewAlias(text)).toBe(normalize(text));
+    expect(previewAlias(text)).not.toMatch(/\p{Surrogate}/u);
   }
 });
 
@@ -86,7 +99,9 @@ test("releasing the alias subscription during its initial read settles setup", a
         return { status: "ready", revision: 1, values: { aliases: {} } };
       },
     }),
-    handle: (_contract: unknown, handler: typeof handle) => { handle = handler; },
+    handle: (_contract: unknown, handler: typeof handle) => {
+      handle = handler;
+    },
   } as unknown as PluginServerContext);
 
   await handle({}, { push, signal: controller.signal });
@@ -96,7 +111,18 @@ test("releasing the alias subscription during its initial read settles setup", a
 test("expands known draft aliases with arguments and leaves other input alone", () => {
   const aliases = { review: "Review {args}", check: "/review", loop: "/loop" };
   expect(expandDraftAlias(aliases, "/check src")).toEqual({ kind: "prompt", text: "Review src" });
+  expect(expandDraftAlias(aliases, " /check src")).toEqual({ kind: "prompt", text: "Review src" });
   expect(expandDraftAlias(aliases, "/loop")?.kind).toBe("error");
   expect(expandDraftAlias(aliases, "/clear")).toBeNull();
   expect(expandDraftAlias(aliases, "please /check src")).toBeNull();
+});
+
+test("alias search matches slash names and prompt text without changing list order", () => {
+  const aliases = { rev: "/review {args}", gm: "Review the morning news" };
+  const names = ["gm", "rev"];
+  expect(filterAliases(names, aliases, " /REV ")).toEqual(["rev"]);
+  expect(filterAliases(names, aliases, "review")).toEqual(names);
+  expect(filterAliases(names, aliases, "news")).toEqual(["gm"]);
+  expect(filterAliases(names, aliases, "missing")).toEqual([]);
+  expect(filterAliases(names, aliases, "  ")).toEqual(names);
 });

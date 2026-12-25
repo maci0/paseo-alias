@@ -16,10 +16,13 @@
     "shared/"
   ],
   "scripts": {
+    "lint": "biome lint .",
+    "format": "biome format --write .",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@getpaseo/plugin": "0.17.3",
     "@tanstack/react-query": "^5.90.11",
     "@types/bun": "^1.4.5",

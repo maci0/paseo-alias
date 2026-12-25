@@ -16,7 +16,7 @@ A [Paseo](https://paseo.sh) plugin for defining your own slash commands. An alia
 
 `/gm` then sends that prompt to the agent, and `/rev src/app.ts` sends `/review src/app.ts`. [OVERVIEW.md](OVERVIEW.md) describes expansion, storage and limits.
 
-In a new agent draft, type the alias and its arguments, then choose **Expand alias** before sending.
+In a new agent draft or on the New workspace screen, type the alias and its arguments, then choose **Expand alias** before sending.
 
 ## Install
 
@@ -30,13 +30,14 @@ paseo plugin install github:maci0/paseo-alias
 
 ```sh
 bun install
+bun run lint
 bun run typecheck
 bun test
 paseo plugin install "$PWD"
 paseo plugin reload paseo-alias
 ```
 
-Tests cover parsing and expansion in `shared/alias.ts`.
+Tests cover parsing, expansion and search in `shared/alias.ts`, command registration in `client/commands.ts`, and the subscription in `index.server.ts`.
 
 ## Licence
 

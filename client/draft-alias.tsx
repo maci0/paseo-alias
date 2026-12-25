@@ -5,14 +5,17 @@ import { aliasSettings, expandDraftAlias } from "../shared/alias";
 
 export function DraftAlias({ theme }: PluginComposerItemProps) {
   const composer = useComposer();
-  if (composer.context !== "draft") return null;
+  if (composer.context === "agent") return null;
   return <DraftAliasAction theme={theme} composer={composer} />;
 }
 
 function DraftAliasAction({
   theme,
   composer,
-}: { theme: PluginComposerItemProps["theme"]; composer: ReturnType<typeof useComposer> }) {
+}: {
+  theme: PluginComposerItemProps["theme"];
+  composer: ReturnType<typeof useComposer>;
+}) {
   const settings = useSettings(aliasSettings);
   if (settings.status !== "ready") return null;
   const expansion = expandDraftAlias(settings.values.aliases, composer.prompt);
@@ -20,7 +23,5 @@ function DraftAliasAction({
   if (expansion.kind === "error") {
     return <Text style={{ color: theme.colors.statusDanger }}>{expansion.text}</Text>;
   }
-  return (
-    <Action title="Expand alias" icon="ArrowLeftRight" onPress={() => composer.setPrompt(expansion.text)} />
-  );
+  return <Action title="Expand alias" icon="ArrowLeftRight" onPress={() => composer.setPrompt(expansion.text)} />;
 }

@@ -6,6 +6,7 @@ import {
   aliasSettings,
   aliasWatch,
   expandAlias,
+  nameError,
   parseAliasInput,
   previewAlias,
 } from "../shared/alias";
@@ -43,22 +44,32 @@ export function contributeCommands(client: PluginClientContext): () => void {
       registered.delete(name);
     }
     for (const [name, text] of Object.entries(aliases)) {
-      if (!registered.has(name)) register(name, text);
+      // One name Paseo refuses would throw and leave every later alias unregistered.
+      if (!registered.has(name) && nameError(name) === null) register(name, text);
     }
   };
 
   const save = async (rpc: PluginCommandCapabilities["rpc"], change: (aliases: Aliases) => void) => {
-    if (!stored) throw new Error("Aliases are still loading. Try again.");
+    if (!stored) throw new Error("Aliases are not loaded. Try again, or open the Aliases screen for details.");
     const aliases = { ...stored.aliases };
     change(aliases);
     const result = await rpc(write, { revision: stored.revision, values: { aliases } });
     if (result.status !== "saved") throw new Error(`Alias not saved: ${result.error}`);
   };
 
-  const watch = client.subscribe(aliasWatch, {}, (state) => {
-    stored = state;
-    sync(state.aliases);
-  });
+  const watch = client.subscribe(
+    aliasWatch,
+    {},
+    (state) => {
+      stored = state;
+      sync(state.aliases);
+    },
+    {
+      onClosed: ({ error }) => {
+        if (error) console.error("Alias updates stopped:", error);
+      },
+    },
+  );
 
   const removeAliasCommand = client.addSlashCommand({
     name: ALIAS_COMMAND,
@@ -74,10 +85,8 @@ export function contributeCommands(client: PluginClientContext): () => void {
           aliases[parsed.name] = parsed.text;
         });
       }
-      if (!stored || !Object.hasOwn(stored.aliases, parsed.name)) {
-        throw new Error(`Unknown alias "/${parsed.name}".`);
-      }
       return save(rpc, (aliases) => {
+        if (!Object.hasOwn(aliases, parsed.name)) throw new Error(`Unknown alias "/${parsed.name}".`);
         delete aliases[parsed.name];
       });
     },
