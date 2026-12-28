@@ -48,7 +48,7 @@ export const aliasWatch = defineSubscription({
 /** Returns why `name` cannot be an alias, or null when it can. */
 export function nameError(name: string): string | null {
   if (!NAME_PATTERN.test(name)) {
-    return `"${name}" is not a valid alias name: use lowercase letters, digits or -, starting with a letter.`;
+    return `"${name}" is not a valid name: use lowercase letters, digits or -, starting with a letter.`;
   }
   if (name === ALIAS_COMMAND) return `/${ALIAS_COMMAND} cannot be aliased.`;
   return null;

@@ -3,9 +3,9 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { contributeCommands } from "../client/commands";
 import type { Aliases } from "../shared/alias";
 
-type Command = { name: string; onSubmit(context: object): Promise<void> };
+type Command = { name: string; description: string; onSubmit(context: object): Promise<void> };
 
-/** A client that enforces the host's command name rules. */
+/** A client that enforces the host's command name and description rules. */
 function setup() {
   const commands = new Map<string, Command>();
   let push!: (state: { revision: string; aliases: Aliases }) => void;
@@ -13,6 +13,7 @@ function setup() {
     addSlashCommand(command: Command) {
       if (!/^[a-z][a-z0-9-]*$/.test(command.name))
         throw new Error(`Invalid client slash command name: ${command.name}`);
+      if (command.description.trim() === "") throw new Error(`Client slash command ${command.name} has no description`);
       if (commands.has(command.name)) throw new Error(`Duplicate client slash command: ${command.name}`);
       commands.set(command.name, command);
       return () => commands.delete(command.name);
@@ -29,6 +30,17 @@ test("stored names the host refuses do not stop the other aliases", () => {
   const { commands, push } = setup();
   push({ my_alias: "one", alias: "two", gm: "good morning" });
   expect([...commands.keys()]).toEqual(["alias", "gm"]);
+});
+
+test("aliases stay in name order after an edit, each described by its text", () => {
+  const { commands, push } = setup();
+  push({ rev: "/review", gm: "good  morning", ask: " " });
+  push({ rev: "/review", gm: "good evening", ask: " " });
+  expect([...commands.values()].map(({ name, description }) => [name, description]).slice(1)).toEqual([
+    ["ask", "Empty alias"],
+    ["gm", "good evening"],
+    ["rev", "/review"],
+  ]);
 });
 
 test("commands follow the stored aliases and are removed on cleanup", async () => {

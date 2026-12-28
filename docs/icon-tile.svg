@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="paseo-alias icon">
+  <title>paseo-alias</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b2236"/>
+      <stop offset="100%" stop-color="#0e1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Source of assets/icon.png: Paseo rounds and frames the picture, so it has no margin or corners of its own. -->
+  <rect width="256" height="256" fill="url(#tile)"/>
+  <rect width="256" height="256" fill="url(#glow)"/>
+  <g transform="matrix(1.143 0 0 1.143 -18.3 -18.3)" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M67 188 103 68" stroke="#38bdf8"/>
+    <path d="M118 128H189M161 100 189 128 161 156" stroke="#fbbf24"/>
+  </g>
+</svg>

@@ -7,18 +7,19 @@
     </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.1"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="45%" r="48%">
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#tile)"/>
-  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#glow)"/>
-  <rect x="15.5" y="15.5" width="225" height="225" rx="52.5" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
-  <!-- Slash command '/' -> alias arrow -->
-  <line x1="78" y1="184" x2="112" y2="72" stroke="#38bdf8" stroke-width="18" stroke-linecap="round"/>
-  <path d="M126 128 H192 M168 102 L194 128 L168 154" fill="none" stroke="#fbbf24" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#tile)"/>
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#glow)"/>
+  <rect x="17" y="17" width="222" height="222" rx="51" fill="none" stroke="url(#rim)" stroke-width="2"/>
+  <!-- A slash command that turns into something else. -->
+  <g fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M67 188 103 68" stroke="#38bdf8"/>
+    <path d="M118 128H189M161 100 189 128 161 156" stroke="#fbbf24"/>
+  </g>
 </svg>

@@ -1,13 +1,13 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="docs/logo-light.svg" alt="paseo-alias" width="380">
+    <img src="docs/logo-light.svg" alt="paseo-alias" width="360">
   </picture>
 </h1>
 
 A [Paseo](https://paseo.sh) plugin for defining your own slash commands. An alias stands for another command or for a prompt.
 
-![The Aliases screen with one collapsed and one expanded alias](assets/screenshot-aliases.png)
+![The Aliases screen listing /gm, /rev and /standup, with /rev open to show its text and the Remove and Edit buttons](assets/screenshot-aliases.png)
 
 ```
 /alias add gm summarize the repository in five bullets

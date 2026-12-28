@@ -18,14 +18,15 @@ const { write } = settingsRpc(aliasSettings.id);
 /** Registers `/alias` and one slash command per stored alias, following the stored set live. */
 export function contributeCommands(client: PluginClientContext): () => void {
   let stored: { revision: string; aliases: Aliases } | null = null;
-  const registered = new Map<string, { text: string; remove: () => void | Promise<void> }>();
+  const registered: Array<() => void | Promise<void>> = [];
 
   // A function, not a loop body: Hermes runs plugin code without per-iteration `const` bindings,
   // so a closure made in the loop would see the last alias's name.
   const register = (name: string, text: string) => {
     const remove = client.addSlashCommand({
       name,
-      description: `Alias: ${previewAlias(text)}`,
+      // Paseo throws on a blank description, which would leave every later alias unregistered.
+      description: previewAlias(text).trim() || "Empty alias",
       argumentHint: "[args]",
       context: "agent",
       async onSubmit({ args, agent, paseo }) {
@@ -34,18 +35,19 @@ export function contributeCommands(client: PluginClientContext): () => void {
         await paseo.agents.ref(agent.id).send(expansion.text);
       },
     });
-    registered.set(name, { text, remove });
+    registered.push(remove);
   };
 
+  const unregisterAll = () => {
+    for (const remove of registered.splice(0)) void remove();
+  };
+
+  // The composer lists commands in registration order, so a change registers the sorted set again.
   const sync = (aliases: Aliases) => {
-    for (const [name, entry] of registered) {
-      if (aliases[name] === entry.text) continue;
-      void entry.remove();
-      registered.delete(name);
-    }
-    for (const [name, text] of Object.entries(aliases)) {
-      // One name Paseo refuses would throw and leave every later alias unregistered.
-      if (!registered.has(name) && nameError(name) === null) register(name, text);
+    unregisterAll();
+    for (const name of Object.keys(aliases).sort()) {
+      // One name Paseo refuses would throw too.
+      if (nameError(name) === null) register(name, aliases[name] ?? "");
     }
   };
 
@@ -73,8 +75,8 @@ export function contributeCommands(client: PluginClientContext): () => void {
 
   const removeAliasCommand = client.addSlashCommand({
     name: ALIAS_COMMAND,
-    description: "Define slash-command aliases",
-    argumentHint: "add <name> <text> | remove <name> | list",
+    description: "Define your own slash commands",
+    argumentHint: "add | remove | list",
     context: "workspace",
     async onSubmit({ args, rpc, openScreen }) {
       const parsed = parseAliasInput(args);
@@ -95,7 +97,6 @@ export function contributeCommands(client: PluginClientContext): () => void {
   return () => {
     watch();
     void removeAliasCommand();
-    for (const entry of registered.values()) void entry.remove();
-    registered.clear();
+    unregisterAll();
   };
 }

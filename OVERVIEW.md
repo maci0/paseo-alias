@@ -26,7 +26,7 @@ Aliases are stored on the host as plugin settings, so every client connected to 
 
 ## Limits
 
-- An alias runs only on a running agent. In a new agent draft or on the New workspace screen, type the alias and its arguments, then choose **Expand alias** before sending. `/alias` itself needs a workspace, but no running agent.
+- An alias runs only on a running agent. In a new agent draft or on the New workspace screen, type the alias and its arguments, then choose **Expand alias** before sending; on a phone it is under the model button, in Agent settings. `/alias` itself needs a workspace, but no running agent.
 - Paseo's built-in commands take precedence over an alias with the same name, and an alias takes precedence over a provider command with the same name.
 - An alias can reach provider commands and other aliases, not the commands of other plugins or Paseo's built-in commands.
 - `/alias add` and `/alias remove` give no confirmation on success; a failure shows as an error toast.
