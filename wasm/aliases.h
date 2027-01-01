@@ -1,6 +1,6 @@
 #include "json.h"
 
-enum { MAX_NAMES = 64, MAX_DEPTH = 4 };
+enum { MAX_NAMES = 256, MAX_DEPTH = 4 };
 typedef struct {
     Str name, text;
 } Alias;
@@ -113,7 +113,7 @@ static bool load_map(unsigned obj) {
         return fail(S("Invalid aliases."));
     for (unsigned i = obj + 1; i < nodes[obj].next; i = nodes[i].next) {
         if (total == MAX_NAMES)
-            return fail(S("Too many aliases (maximum 64)."));
+            return fail(S("Too many aliases (maximum 256)."));
         if (nodes[i].kind != '"')
             return fail(S("Invalid alias text."));
         size_t j = total++;
@@ -189,7 +189,7 @@ static bool expand(Str name, Str args, Str *result) {
             append(b, args);
         }
         if (b->failed)
-            return fail(S("Expansion exceeds 16384 bytes."));
+            return fail(S("Expansion exceeds 524288 bytes (512 KiB)."));
         Str text = view(b), clean = trim(text);
         if (!clean.n)
             return problem(S("/"), name, S(" needs arguments: its text is empty without them."));
@@ -259,7 +259,8 @@ static bool adjacent_cased(Str s, bool backwards) {
     }
     return false;
 }
-static uint32_t folded[LIMIT * 2], needle[LIMIT * 2];
+// Folding yields at most one code point per input byte, including U+0130.
+static uint32_t folded[LIMIT], needle[LIMIT];
 static size_t fold(Str s, uint32_t *dst) {
     Str original = s;
     size_t n = 0;
@@ -278,7 +279,8 @@ static size_t fold(Str s, uint32_t *dst) {
     }
     return n;
 }
-static size_t match_len, prefix[LIMIT * 2];
+static size_t match_len;
+static uint32_t prefix[LIMIT];
 static void search(Str query) {
     match_len = fold(trim(query), needle);
     for (size_t i = 1, j = 0; i < match_len; i++) {

@@ -109,7 +109,7 @@ static void save(Change change, Str call) {
         return;
     }
     if (change.verb == ADD && !exists && total == MAX_NAMES) {
-        fail(S("Too many aliases (maximum 64)."));
+        fail(S("Too many aliases (maximum 256)."));
         return;
     }
     effect();
@@ -553,13 +553,13 @@ static void evaluate(size_t length) {
             reset(&out);
             O("{\"gen\":1,\"screens\":[{\"id\":\"aliases\",\"title\":\"Aliases\",\"tree\":{"
               "\"kind\":\"text\","
-              "\"text\":\"Alias screen exceeds 16384 bytes. Shorten the prompt or alias "
+              "\"text\":\"Alias screen exceeds 524288 bytes (512 KiB). Shorten the prompt or alias "
               "list.\"}}]}");
         }
     }
     if (out.failed) {
         reset(&out);
-        O("{\"error\":\"Response exceeds 16384 bytes.\"}");
+        O("{\"error\":\"Response exceeds 524288 bytes (512 KiB).\"}");
     }
 }
 #ifdef __wasm__
