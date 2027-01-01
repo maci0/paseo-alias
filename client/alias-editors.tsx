@@ -1,11 +1,18 @@
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { ARGS_PLACEHOLDER, type Aliases, nameError } from "../shared/alias";
+import { AliasExample } from "./alias-example";
 import { Button, Field, type ListReveal, type Styles, useReveal } from "./controls";
+import type { StarterAlias } from "./starter-aliases";
 
-/** The field for an alias's text. Its cursor starts at the end. */
+const NAME_PLACEHOLDER = "rev";
+const TEXT_PLACEHOLDER = `/review ${ARGS_PLACEHOLDER}`;
+
+/** The field for an alias's text, with an example of what it sends. Its cursor starts at the end. */
 function AliasTextEditor(props: {
   styles: Styles;
+  aliases: Aliases;
+  name: string;
   label?: string;
   accessibilityLabel: string;
   value: string;
@@ -19,41 +26,47 @@ function AliasTextEditor(props: {
     start: props.value.length,
     end: props.value.length,
   });
+  // The placeholders fill in for empty fields, which also keeps the form from growing on the first key.
+  const name = props.name || NAME_PLACEHOLDER;
+  const text = props.value.trim() || TEXT_PLACEHOLDER;
   return (
-    <View style={styles.formField}>
-      {props.label ? <Text style={styles.text}>{props.label}</Text> : null}
-      <Field
-        styles={styles}
-        autoFocus={props.autoFocus}
-        selection={selection}
-        onSelectionChange={() => setSelection(undefined)}
-        accessibilityLabel={props.accessibilityLabel}
-        placeholder={`/review ${ARGS_PLACEHOLDER}`}
-        multiline
-        invalid={error !== null}
-        value={props.value}
-        onChangeText={props.onChangeText}
-        style={styles.editor}
-      />
-      <Text style={error ? styles.error : styles.hint}>
-        {error ??
-          `Start with / to run a command. ${ARGS_PLACEHOLDER} marks where the arguments go; without it they go at the end.`}
-      </Text>
-    </View>
+    <>
+      <View style={styles.formField}>
+        {props.label ? <Text style={styles.text}>{props.label}</Text> : null}
+        <Field
+          styles={styles}
+          autoFocus={props.autoFocus}
+          selection={selection}
+          onSelectionChange={() => setSelection(undefined)}
+          accessibilityLabel={props.accessibilityLabel}
+          placeholder={TEXT_PLACEHOLDER}
+          multiline
+          invalid={error !== null}
+          value={props.value}
+          onChangeText={props.onChangeText}
+          style={styles.editor}
+        />
+        <Text style={error ? styles.error : styles.hint}>
+          {error ?? `/ starts a command. ${ARGS_PLACEHOLDER} marks where arguments go.`}
+        </Text>
+      </View>
+      <AliasExample styles={styles} aliases={{ ...props.aliases, [name]: text }} name={name} />
+    </>
   );
 }
 
 export function NewAlias(props: {
   styles: Styles;
   aliases: Aliases;
+  initial?: StarterAlias;
   saving: boolean;
   saveError: string | null;
   save(next: Aliases): Promise<boolean>;
   close(): void;
 }) {
   const { styles, aliases } = props;
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
+  const [name, setName] = useState(props.initial?.name ?? "");
+  const [text, setText] = useState(props.initial?.text ?? "");
   const [submitted, setSubmitted] = useState(false);
 
   const cleanName = name.trim();
@@ -81,9 +94,10 @@ export function NewAlias(props: {
           <Field
             styles={styles}
             accessibilityLabel="Alias name"
-            placeholder="rev"
+            placeholder={NAME_PLACEHOLDER}
             autoCorrect={false}
-            autoFocus
+            // A filled-in form is ready to add, and on a phone the keyboard would cover the button.
+            autoFocus={!props.initial || Platform.OS === "web"}
             invalid={shownNameError !== null}
             value={name}
             onChangeText={(next) => setName(next.toLowerCase().replace(/^\s*\/+/, ""))}
@@ -99,6 +113,8 @@ export function NewAlias(props: {
       </View>
       <AliasTextEditor
         styles={styles}
+        aliases={aliases}
+        name={cleanName}
         label="Command or prompt"
         accessibilityLabel="Alias text"
         value={text}
@@ -129,6 +145,7 @@ export function NewAlias(props: {
 
 export function EditAlias(props: {
   styles: Styles;
+  aliases: Aliases;
   name: string;
   initialText: string;
   savedText: string;
@@ -148,6 +165,8 @@ export function EditAlias(props: {
     <View ref={form} style={styles.body}>
       <AliasTextEditor
         styles={styles}
+        aliases={props.aliases}
+        name={name}
         accessibilityLabel={`Text of alias ${name}`}
         value={text}
         autoFocus

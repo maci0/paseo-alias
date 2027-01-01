@@ -87,6 +87,22 @@ export function createStyles(theme: Theme, layout: PluginScreenProps["layout"]) 
     error: { ...small, color: colors.statusDanger },
     textCentered: { textAlign: "center" },
 
+    // Where the arguments go, in an alias's text and in the example of what it sends.
+    mark: {
+      backgroundColor: colors.accent,
+      color: colors.accentForeground,
+      borderRadius: 4,
+      paddingHorizontal: 4,
+    },
+    example: { gap: 4 },
+    exampleLine: { flexDirection: "row", gap: 12 },
+    // The same width in both lines, at any text size.
+    exampleLabel: { ...baseText, color: colors.foregroundMuted, width: 5.2 * scaledBase },
+    exampleText: { ...baseText, color: colors.foreground, flex: 1, minWidth: 0 },
+
+    starters: { alignSelf: "center", width: "100%", maxWidth: 480, gap: 12, marginTop: 16 },
+    starter: { ...row, gap: 16, padding: rowInset, outlineOffset: -2 },
+
     form: {
       padding: rowInset,
       gap: 16,

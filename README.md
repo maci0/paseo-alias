@@ -7,7 +7,7 @@
 
 A [Paseo](https://paseo.sh) plugin for defining your own slash commands. An alias stands for another command or for a prompt.
 
-![The Aliases screen listing /gm, /rev and /standup, with /rev open to show its text and the Remove and Edit buttons](assets/screenshot-aliases.png)
+![The Aliases screen listing /gm, /rev and /standup, with /rev open to show its text, an example of what it sends, and the Remove and Edit buttons](assets/screenshot-aliases.png)
 
 ```
 /alias add gm summarize the repository in five bullets

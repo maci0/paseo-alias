@@ -6,11 +6,14 @@ import { type Aliases, aliasSettings, filterAliases } from "../shared/alias";
 import { Button, createStyles, Field, ICON_SIZE, IconButton, Message, type Styles, useRevealingList } from "./controls";
 import { NewAlias, EditAlias } from "./alias-editors";
 import { AliasDetails, AliasSummary } from "./alias-row";
+import { type StarterAlias, StarterAliases } from "./starter-aliases";
 
 const ALIASES_ICON = "SquareSlash";
 
 type AliasAction =
-  { name: string; kind: "edit"; original: string } | { name: string; kind: "remove" } | { kind: "new"; name?: never };
+  | { name: string; kind: "edit"; original: string }
+  | { name: string; kind: "remove" }
+  | { kind: "new"; name?: never; initial?: StarterAlias };
 
 function AliasList(props: {
   styles: Styles;
@@ -91,6 +94,7 @@ function AliasList(props: {
           detail="An alias is your own slash command for a prompt or another command."
         >
           {newAliasButton}
+          <StarterAliases styles={styles} choose={(initial) => changeAction({ kind: "new", initial })} />
         </Message>
       </ScrollView>
     );
@@ -111,6 +115,7 @@ function AliasList(props: {
           <NewAlias
             styles={styles}
             aliases={aliases}
+            initial={action.initial}
             saving={settings.saving}
             saveError={saveError}
             save={save}
@@ -153,6 +158,7 @@ function AliasList(props: {
             <View style={[styles.cardOutline, ends]}>
               <AliasSummary
                 styles={styles}
+                aliases={aliases}
                 name={aliasName}
                 text={aliasText}
                 open={open}
@@ -163,6 +169,7 @@ function AliasList(props: {
               {open && current?.kind === "edit" ? (
                 <EditAlias
                   styles={styles}
+                  aliases={aliases}
                   name={aliasName}
                   initialText={draft.current}
                   savedText={aliasText}
@@ -180,6 +187,7 @@ function AliasList(props: {
               {open && current?.kind !== "edit" ? (
                 <AliasDetails
                   styles={styles}
+                  aliases={aliases}
                   name={aliasName}
                   text={aliasText}
                   confirming={current?.kind === "remove"}

@@ -105,6 +105,7 @@ export type Expansion = { kind: "prompt"; text: string } | { kind: "error"; text
 export function expandAlias(aliases: Aliases, name: string, args: string): Expansion {
   let currentName = name;
   let currentArgs = args;
+  let runsItself = false;
   for (let depth = 0; depth < MAX_ALIAS_DEPTH; depth += 1) {
     const template = aliases[currentName];
     if (template === undefined || !Object.hasOwn(aliases, currentName)) {
@@ -122,11 +123,40 @@ export function expandAlias(aliases: Aliases, name: string, args: string): Expan
     if (target === "" || !Object.hasOwn(aliases, target)) return { kind: "prompt", text };
     currentName = target;
     currentArgs = rest;
+    runsItself ||= target === name;
   }
   return {
     kind: "error",
-    text: `/${name} nests more than ${MAX_ALIAS_DEPTH} aliases deep; check for a cycle.`,
+    text: runsItself
+      ? `/${name} runs itself, so it never reaches the agent.`
+      : `/${name} nests more than ${MAX_ALIAS_DEPTH} aliases deep; check for a cycle.`,
   };
+}
+
+/** Stands in for the arguments while an example is expanded. Private use, so no alias is likely to contain it. */
+const ARGS_MARK = "\uE000";
+const EXCERPT_HEAD = 80;
+const EXCERPT_TAIL = 40;
+
+/** Collapses whitespace and cuts the middle out of a long text, between words or else between characters. */
+function excerpt(text: string): string {
+  const line = text.replace(/\s+/g, " ");
+  if (line.length <= EXCERPT_HEAD + EXCERPT_TAIL) return line;
+  const head = line.slice(0, EXCERPT_HEAD).replace(/[\uD800-\uDBFF]$/, "");
+  const tail = line.slice(-EXCERPT_TAIL).replace(/^[\uDC00-\uDFFF]/, "");
+  return `${head.replace(/(\S)\s\S*$/, "$1")} … ${tail.replace(/^\S*\s(?=\S)/, "")}`;
+}
+
+export type Example = { kind: "example"; parts: string[] } | { kind: "error"; text: string };
+
+/**
+ * What `/name` sends when it is given arguments, as the texts before, between and after them. Each is one line, cut in
+ * the middle when long. An error means that the alias cannot run with any arguments.
+ */
+export function expandExample(aliases: Aliases, name: string): Example {
+  const expansion = expandAlias(aliases, name, ARGS_MARK);
+  if (expansion.kind === "error") return expansion;
+  return { kind: "example", parts: expansion.text.split(ARGS_MARK).map(excerpt) };
 }
 
 /** Expands a known slash alias in a draft, leaving other input alone. */

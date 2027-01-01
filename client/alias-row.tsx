@@ -1,12 +1,14 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { nameError } from "../shared/alias";
+import { type Aliases, expandAlias, expandExample, nameError } from "../shared/alias";
+import { AliasExample, AliasText } from "./alias-example";
 import { Button, ICON_SIZE, IconButton, type ListReveal, type Styles, useReveal } from "./controls";
 
 /** The full text of an open alias, and what can be done with it. */
 export function AliasDetails(props: {
   styles: Styles;
+  aliases: Aliases;
   name: string;
   text: string;
   confirming: boolean;
@@ -19,13 +21,15 @@ export function AliasDetails(props: {
   keep(): void;
   remove(): void;
 }) {
-  const { styles, name, saving } = props;
+  const { styles, aliases, name, text, saving } = props;
   const details = useReveal(props.confirming, props.listReveal);
   return (
     <View ref={details} style={styles.body}>
-      <Text style={[styles.field, styles.block]} selectable>
-        {props.text}
-      </Text>
+      <AliasText styles={styles} style={[styles.field, styles.block]} selectable text={text} />
+      {/* Without a placeholder or another alias in it, the text is what the agent gets. */}
+      {nameError(name) === null && expandAlias(aliases, name, "").text !== text ? (
+        <AliasExample styles={styles} aliases={aliases} name={name} />
+      ) : null}
       {props.saveError ? <Text style={styles.error}>{props.saveError}</Text> : null}
       {props.confirming ? (
         <View style={styles.confirm}>
@@ -76,6 +80,7 @@ export function AliasDetails(props: {
 /** The part of a row that stays put: its name, one line about it, copy and the chevron. */
 export function AliasSummary(props: {
   styles: Styles;
+  aliases: Aliases;
   name: string;
   text: string;
   open: boolean;
@@ -87,6 +92,11 @@ export function AliasSummary(props: {
   const [hovered, setHovered] = useState(false);
   const kind = text.trimStart().startsWith("/") ? "Command" : "Prompt";
   const invalidName = nameError(name);
+  const problem = invalidName
+    ? "Name not allowed"
+    : expandExample(props.aliases, name).kind === "error"
+      ? "Cannot run"
+      : null;
   return (
     <View>
       <Pressable
@@ -108,12 +118,12 @@ export function AliasSummary(props: {
           <Text style={styles.title} numberOfLines={open ? undefined : 1}>
             /{name}
           </Text>
-          {invalidName ? (
-            <Text style={styles.error}>{open ? invalidName : "Name not allowed"}</Text>
+          {open ? (
+            <Text style={invalidName ? styles.error : styles.hint}>{invalidName ?? kind}</Text>
+          ) : problem ? (
+            <Text style={styles.error}>{problem}</Text>
           ) : (
-            <Text style={styles.hint} numberOfLines={1}>
-              {open ? kind : text.replace(/\s+/g, " ")}
-            </Text>
+            <AliasText styles={styles} style={styles.hint} numberOfLines={1} text={text.replace(/\s+/g, " ")} />
           )}
         </View>
         <View style={styles.copySlot} />

@@ -1,7 +1,14 @@
 import { expect, mock, test } from "bun:test";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import contribute from "../index.server";
-import { expandAlias, expandDraftAlias, filterAliases, parseAliasInput, previewAlias } from "../shared/alias";
+import {
+  expandAlias,
+  expandDraftAlias,
+  expandExample,
+  filterAliases,
+  parseAliasInput,
+  previewAlias,
+} from "../shared/alias";
 
 test("parseAliasInput reads verbs, synonyms and the untouched text", () => {
   expect(parseAliasInput("")).toEqual({ kind: "list" });
@@ -49,6 +56,44 @@ test("expandAlias follows nested aliases and reports a cycle", () => {
   expect(expandAlias(aliases, "a", "zero")).toEqual({ kind: "prompt", text: "do one zero two" });
   expect(expandAlias(aliases, "loop", "").kind).toBe("error");
   expect(expandAlias({ toString: "x", p: "/toString" }, "p", "")).toEqual({ kind: "prompt", text: "x" });
+});
+
+test("expandAlias tells an alias that runs itself from one that only nests too deep", () => {
+  const aliases = { a: "/b", b: "/a", into: "/a", c1: "/c2", c2: "/c3", c3: "/c4", c4: "/c5", c5: "done" };
+  expect(expandAlias(aliases, "a", "").text).toBe("/a runs itself, so it never reaches the agent.");
+  expect(expandAlias(aliases, "into", "").text).toContain("more than 4 aliases deep");
+  expect(expandAlias(aliases, "c1", "").text).toContain("more than 4 aliases deep");
+  // The second `/echo` comes from the arguments, so this one ends.
+  expect(expandAlias({ echo: "/say {args}", say: "{args}" }, "echo", "/echo hi")).toEqual({
+    kind: "prompt",
+    text: "hi",
+  });
+});
+
+test("expandExample splits what is sent at every place the arguments end up", () => {
+  const aliases = { gm: "good morning", rev: "/review {args} now", strict: "/rev {args} --strict", ask: "{args}" };
+  expect(expandExample(aliases, "gm")).toEqual({ kind: "example", parts: ["good morning ", ""] });
+  expect(expandExample(aliases, "strict")).toEqual({ kind: "example", parts: ["/review ", " --strict now"] });
+  expect(expandExample(aliases, "ask")).toEqual({ kind: "example", parts: ["", ""] });
+  expect(expandExample({ two: "{args} and\n\n{args}" }, "two")).toEqual({ kind: "example", parts: ["", " and ", ""] });
+});
+
+test("expandExample reports only aliases that no arguments can run", () => {
+  expect(expandExample({ loop: "/loop {args}" }, "loop").kind).toBe("error");
+  expect(expandExample({ empty: "" }, "empty").kind).toBe("example");
+});
+
+test("expandExample cuts long texts in the middle, between words or else between characters", () => {
+  const words = expandExample({ long: `/fix ${"word ".repeat(40)}{args}` }, "long");
+  if (words.kind === "error") throw new Error(words.text);
+  expect(words.parts[0]).toMatch(/^\/fix (word )+… (word )+$/);
+  const example = expandExample({ long: `${"a".repeat(79)}${"🟣".repeat(100)}b {args}` }, "long");
+  if (example.kind === "error") throw new Error(example.text);
+  expect(example.parts[0]).toBe(`${"a".repeat(79)} … ${"🟣".repeat(19)}b `);
+  expect(expandExample({ fits: `${"a".repeat(119)} {args}` }, "fits")).toEqual({
+    kind: "example",
+    parts: [`${"a".repeat(119)} `, ""],
+  });
 });
 
 test("expandAlias preserves prompt whitespace and recognizes an indented nested command", () => {

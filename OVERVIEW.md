@@ -20,6 +20,12 @@ After that, `/gm` and `/rev src/app.ts` appear in the composer's command list on
 
 A name is lowercase letters, digits or `-`, starts with a letter, and may not be `alias`. `/alias` with no verb opens the Aliases screen, as does `/alias list`. `set` is a synonym for `add`; `rm` and `delete` are synonyms for `remove`.
 
+## The Aliases screen
+
+An open alias and the forms for a new or changed one show an example: what you type and what the agent gets for it, with other aliases expanded. The example follows your typing. `{args}` and the argument that takes its place are highlighted.
+
+An alias that no arguments can run, such as one that runs itself, is marked **Cannot run**. With no aliases yet, the screen offers three to start from; choosing one fills in the form and saves nothing until you add it.
+
 ## Storage
 
 Aliases are stored on the host as plugin settings, so every client connected to that host gets the same set, and a change made on one client reaches the others without a reload.
