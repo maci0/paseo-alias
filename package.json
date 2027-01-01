@@ -4,6 +4,7 @@
   "version": "0.2.1",
   "files": [
     "paseo-plugin.json",
+    "alias.wasm",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
     "index.client.ts",
