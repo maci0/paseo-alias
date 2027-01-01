@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-enum { LIMIT = 16384, NODES = 512 };
+enum { LIMIT = 512 * 1024, NODES = 4096 };
 typedef struct {
     const char *p;
     size_t n;

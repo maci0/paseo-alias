@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-const module = new WebAssembly.Module(readFileSync("alias.wasm"));
+const LIMIT = 512 * 1024;
+const bytes = readFileSync("alias.wasm");
+assert.ok(bytes.length < LIMIT);
+const module = new WebAssembly.Module(bytes);
 assert.deepEqual(WebAssembly.Module.imports(module), []);
 const { memory, hexu_input_v1, hexu_eval_v1 } = new WebAssembly.Instance(module).exports;
 const replay = [];
 function run(raw) {
   const input = Buffer.from(raw);
-  assert.ok(input.length <= 16384);
+  assert.ok(input.length <= LIMIT);
   new Uint8Array(memory.buffer, hexu_input_v1(), input.length).set(input);
   const packed = hexu_eval_v1(input.length);
   const result = Buffer.from(
@@ -77,7 +80,7 @@ for (const [map, name] of [
 ]) {
   assert.equal(expand(map, name).kind, "error");
 }
-assert.match(expand({ a: "{args}".repeat(50) }, "a", "q".repeat(512)).text, /exceeds/);
+assert.match(expand({ a: "{args}".repeat(1050) }, "a", "q".repeat(512)).text, /exceeds/);
 for (const text of [
   "",
   "a".repeat(60),
@@ -126,18 +129,18 @@ for (const raw of [
   '{"a":1.}',
   '{"a":1e}',
   '{"a":' + "[".repeat(16) + "0" + "]".repeat(16) + "}",
-  '{"a":[' + "0,".repeat(511) + "0]}",
+  '{"a":[' + "0,".repeat(4095) + "0]}",
 ])
   assert.match(run(raw).error, /Invalid/);
 assert.equal(run('{"method":"alias.preview","input":{"text":"\\ud83d\\udfe3"}}').output, "🟣");
-assert.ok(run(" ".repeat(16382) + "{}").screens);
+assert.ok(run(" ".repeat(LIMIT - 2) + "{}").screens);
 function invalid(bytes, length = bytes.length) {
   new Uint8Array(memory.buffer, hexu_input_v1(), bytes.length).set(bytes);
   const packed = hexu_eval_v1(length);
   const response = Buffer.from(memory.buffer, Number(packed >> 32n), Number(packed & 0xffffffffn));
   assert.match(JSON.parse(response.toString()).error, /Invalid JSON/);
 }
-invalid([], 16385);
+invalid([], LIMIT + 1);
 for (const bad of [
   [0xc0, 0x80],
   [0xed, 0xa0, 0x80],
@@ -235,8 +238,8 @@ assert.deepEqual(
   render().commands.map((c) => c.id),
   ["/alias"],
 );
-state.aliases = Object.fromEntries(Array.from({ length: 64 }, (_, i) => ["n" + i, "Prompt " + i]));
-assert.equal(render().commands.length, 65);
+state.aliases = Object.fromEntries(Array.from({ length: 256 }, (_, i) => ["n" + i, "Prompt " + i]));
+assert.equal(render().commands.length, 257);
 assert.ok(visible(press("next"), "Previous"));
 press("previous");
 press("t:n0");
@@ -245,10 +248,25 @@ press("t:n10");
 press("t:n1");
 assert.ok(visible(render(), "e:n10"));
 assert.ok(!visible(render(), 'e:n1"'));
-assert.match(command("/alias", "add extra Hello").message, /maximum 64/);
+assert.match(command("/alias", "add extra Hello").message, /maximum 256/);
+for (const size of [9000, 85000]) {
+  state.aliases = Object.fromEntries(
+    Array.from({ length: 6 }, (_, i) => ["large" + i, "Prompt " + i + ": " + "x".repeat(size)]),
+  );
+  assert.ok(Buffer.byteLength(JSON.stringify(state.aliases)) > 50 * 1024);
+  good(state.aliases, "large5", "tail", state.aliases.large5 + " tail");
+  assert.equal(render().commands.length, 7);
+  for (const [name, prompt] of Object.entries(state.aliases)) {
+    const screen = press("t:" + name);
+    assert.ok(visible(screen, prompt));
+    assert.equal(press("c:" + name).effects[0].text, prompt);
+    press("t:" + name);
+  }
+}
 const native = execFileSync(".scratch/native", {
   input: Buffer.concat(replay.map(([line]) => Buffer.from(line + "\n"))),
   encoding: "utf8",
+  maxBuffer: 8 * LIMIT,
 });
 assert.deepEqual(
   native.trimEnd().split("\n"),
