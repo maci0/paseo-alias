@@ -3,6 +3,7 @@
   "name": "Alias",
   "description": "Define your own slash commands that expand to another command or a prompt",
   "icon": "assets/icon.png",
+  "wasm": { "abi": 1, "ui": "alias.wasm", "server": "alias.wasm" },
   "media": ["assets/screenshot-aliases.png"],
   "managerActions": {
     "/alias": { "description": "Add, remove or list your own slash commands." }

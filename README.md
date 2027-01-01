@@ -39,6 +39,24 @@ paseo plugin reload paseo-alias
 
 Tests cover parsing, expansion and search in `shared/alias.ts`, command registration in `client/commands.ts`, and the subscription in `index.server.ts`.
 
+## Hexu
+
+Select the plugin interface for Alias in Settings. Hexu uses the same import-free
+[alias.wasm](alias.wasm) for the screen, slash commands and server. The TypeScript
+entries remain available to Paseo clients. Both hosts use version 1 of the
+`aliases` setting and the `alias.watch` subscription.
+
+To rebuild, use Clang, LLD and LLVM 18 on Ubuntu 24.04. Run `wasm/build.sh` from
+the checkout. Run `wasm/test.sh` with Node 22 and the Clang sanitizer runtime
+to replay the same requests through native C and Wasm. The checked-in Unicode
+lowercase table comes from `node wasm/lower.mjs > wasm/lower.h`.
+
+The Wasm host accepts 64 entries and 8,192 bytes of JSON for the map. Each
+request and response must fit in 16,384 bytes, including escaping, controls
+and previews. Shorten large templates before switching. The server checks
+revisions on each write. A conflict leaves the editor open for review.
+
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
