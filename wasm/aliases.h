@@ -228,15 +228,50 @@ static uint32_t lower(uint32_t c) {
     }
     return c;
 }
+// Only capital sigma needs to inspect the nearest non-ignorable scalars.
+static bool adjacent_cased(Str s, bool backwards) {
+    while (s.n) {
+        size_t i = 0;
+        if (backwards) {
+            i = s.n - 1;
+            while (i && ((unsigned char)s.p[i] & 192) == 128)
+                i--;
+        }
+        uint32_t c;
+        size_t width = rune(skip(s, i), &c);
+        if (!width)
+            break;
+        size_t lo = 0, hi = sizeof case_runs / sizeof case_runs[0];
+        while (lo + 1 < hi) {
+            size_t mid = lo + (hi - lo) / 2;
+            if ((case_runs[mid] >> 2) <= c)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        unsigned kind = case_runs[lo] & 3;
+        if (kind != 2)
+            return kind == 1;
+        if (backwards)
+            s.n = i;
+        else
+            s = skip(s, width);
+    }
+    return false;
+}
 static uint32_t folded[LIMIT * 2], needle[LIMIT * 2];
 static size_t fold(Str s, uint32_t *dst) {
+    Str original = s;
     size_t n = 0;
     while (s.n) {
         uint32_t c;
         size_t width = rune(s, &c);
         if (!width)
             break;
-        dst[n++] = lower(c);
+        bool final_sigma = c == 0x3a3 &&
+                           adjacent_cased((Str){original.p, original.n - s.n}, true) &&
+                           !adjacent_cased(skip(s, width), false);
+        dst[n++] = final_sigma ? 0x3c2 : lower(c);
         if (c == 304)
             dst[n++] = 775;
         s = skip(s, width);

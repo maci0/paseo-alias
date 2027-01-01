@@ -235,10 +235,18 @@ static void input_change(Str id, Str v) {
                 clean = skip(clean, 1);
             v = clean;
         }
-        assign(&name, v);
-        for (size_t i = 0; i < name.n; i++)
-            if (name.data[i] >= 'A' && name.data[i] <= 'Z')
-                name.data[i] += 32;
+        size_t count_chars = fold(v, folded);
+        Buf *next = &scratch[0];
+        reset(next);
+        for (size_t i = 0; i < count_chars; i++) {
+            char bytes[4];
+            size_t width = utf8(bytes, folded[i]);
+            append(next, (Str){bytes, width});
+        }
+        if (next->failed)
+            fail(S("Alias name too long."));
+        else
+            assign(&name, view(next));
     }
     if (IS(id, "body"))
         assign(&body, v);

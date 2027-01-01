@@ -114,6 +114,8 @@ for (const [query, names] of [
   );
 }
 assert.deepEqual(rpc("filter", { aliases: { a: "CAFÉ 🟣" }, query: "é 🟣" }), ["a"]);
+for (const text of ["ΟΣ", "ΟΣΑ", "Σ", "Ο\u0301Σ\u0301", "ΟΣ\u0301Α", "ΟΣΣ", "İSTANBUL"])
+  assert.deepEqual(rpc("filter", { aliases: { a: text }, query: text.toLowerCase() }), ["a"]);
 for (const raw of [
   "{",
   "[]",
@@ -205,6 +207,7 @@ const visible = (frame, str) => JSON.stringify(frame.screens).includes(str);
 assert.ok(visible(input("search", "night"), "No matching aliases"));
 press("clear");
 press("new");
+assert.ok(visible(input("name", "//KELVIN"), "kelvin"));
 input("name", "//GM");
 input("body", "test");
 assert.ok(visible(press("save"), "already exists"));

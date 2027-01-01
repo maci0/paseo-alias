@@ -13,3 +13,17 @@ for (let i = 0; i < pairs.length; i++) {
   console.log("    {" + [first, pairs[i][0], step, delta].join(", ") + "},");
 }
 console.log("};");
+
+// Default Unicode lowercasing needs context only for Greek capital sigma.
+// Store the first scalar of each run and its class in one 32-bit word.
+const runs = [];
+let previous = -1;
+for (let cp = 0; cp <= 0x10ffff; cp++) {
+  const scalar = String.fromCodePoint(cp);
+  const kind = /\p{Case_Ignorable}/u.test(scalar) ? 2 : Number(/\p{Cased}/u.test(scalar));
+  if (kind !== previous) runs.push(4 * cp + kind);
+  previous = kind;
+}
+console.log("static const uint32_t case_runs[] = {");
+for (let i = 0; i < runs.length; i += 10) console.log("    " + runs.slice(i, i + 10).join(", ") + ",");
+console.log("};");

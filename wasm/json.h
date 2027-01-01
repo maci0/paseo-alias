@@ -159,6 +159,27 @@ static bool hex4(uint32_t *v) {
     }
     return true;
 }
+// The caller supplies room for one validated scalar (four bytes).
+static size_t utf8(char *dest, uint32_t cp) {
+    size_t w = 0;
+    if (cp < 128)
+        dest[w++] = (char)cp;
+    else {
+        if (cp < 2048)
+            dest[w++] = (char)(192 | (cp >> 6));
+        else {
+            if (cp < 65536)
+                dest[w++] = (char)(224 | (cp >> 12));
+            else {
+                dest[w++] = (char)(240 | (cp >> 18));
+                dest[w++] = (char)(128 | ((cp >> 12) & 63));
+            }
+            dest[w++] = (char)(128 | ((cp >> 6) & 63));
+        }
+        dest[w++] = (char)(128 | (cp & 63));
+    }
+    return w;
+}
 // Decode in place. Each escape consumes at least as many bytes as it emits.
 static bool string(Str *s) {
     if (!take('"'))
@@ -192,22 +213,7 @@ static bool string(Str *s) {
                 cp = 65536 + ((cp - 0xd800) << 10) + (low - 0xdc00);
             } else if (cp >= 0xdc00 && cp <= 0xdfff)
                 return false;
-            if (cp < 128)
-                input[w++] = (char)cp;
-            else {
-                if (cp < 2048)
-                    input[w++] = (char)(192 | (cp >> 6));
-                else {
-                    if (cp < 65536)
-                        input[w++] = (char)(224 | (cp >> 12));
-                    else {
-                        input[w++] = (char)(240 | (cp >> 18));
-                        input[w++] = (char)(128 | ((cp >> 12) & 63));
-                    }
-                    input[w++] = (char)(128 | ((cp >> 6) & 63));
-                }
-                input[w++] = (char)(128 | (cp & 63));
-            }
+            w += utf8(input + w, cp);
         } else {
             static const char escapes[] = "\"\\/bfnrt", decoded[] = "\"\\/\b\f\n\r\t";
             unsigned i = 0;
